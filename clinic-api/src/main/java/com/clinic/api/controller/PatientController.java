@@ -1,6 +1,8 @@
 package com.clinic.api.controller;
 
+import com.clinic.application.contract.AppointmentService;
 import com.clinic.application.contract.PatientService;
+import com.clinic.application.dto.AppointmentResponse;
 import com.clinic.application.dto.PatientRequest;
 import com.clinic.application.dto.PatientResponse;
 import jakarta.validation.Valid;
@@ -22,9 +24,11 @@ import java.util.List;
 public class PatientController {
 
     private final PatientService patientService;
+    private final AppointmentService appointmentService;
 
-    public PatientController(PatientService patientService) {
+    public PatientController(PatientService patientService, AppointmentService appointmentService) {
         this.patientService = patientService;
+        this.appointmentService = appointmentService;
     }
 
     @GetMapping
@@ -51,5 +55,10 @@ public class PatientController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         patientService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/appointments")
+    public List<AppointmentResponse> getAppointments(@PathVariable Long id) {
+        return appointmentService.getByPatient(id);
     }
 }
