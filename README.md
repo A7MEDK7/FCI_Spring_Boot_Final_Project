@@ -97,8 +97,8 @@ The API starts on `http://localhost:8080`.
 | GET | `/api/appointments` | all appointments | 200 |
 | GET | `/api/appointments/{id}` | one appointment | 200 |
 | POST | `/api/appointments` | book an appointment | 201 |
-| PUT | `/api/appointments/{id}` | move / edit an appointment | 200 |
-| DELETE | `/api/appointments/{id}` | delete an appointment | 204 |
+| PUT | `/api/appointments/{id}` | move / edit an appointment (409 when `DONE`) | 200 |
+| DELETE | `/api/appointments/{id}` | delete a cancelled or finished appointment (409 when `BOOKED`) | 204 |
 | PUT | `/api/appointments/{id}/cancel` | cancel (BOOKED -> CANCELLED) | 200 |
 | PUT | `/api/appointments/{id}/done` | close (BOOKED -> DONE) | 200 |
 
@@ -127,9 +127,25 @@ Request bodies:
 | 4 | Only `BOOKED` appointments can be cancelled or closed | 409 |
 | 5 | A patient phone number is unique | 409 |
 | 6 | A doctor or patient with appointments cannot be deleted | 409 |
+| 7 | A `DONE` appointment cannot be edited: a finished visit is a historical record | 409 |
+| 8 | A `BOOKED` appointment cannot be deleted; cancel it or close it first | 409 |
 
 Rules 1-3 are checked on create and on update. When an appointment is updated, its own row is
 excluded from the check so it does not conflict with itself.
+
+Rules 4, 7 and 8 follow the life of an appointment. It is created `BOOKED`, and from there it is
+either cancelled or closed:
+
+| Status | `PUT` (edit) | `DELETE` | `PUT .../cancel` | `PUT .../done` |
+| --- | --- | --- | --- | --- |
+| `BOOKED` | yes | no, 409 | yes | yes |
+| `CANCELLED` | yes | yes | no, 409 | no, 409 |
+| `DONE` | no, 409 | yes | no, 409 | no, 409 |
+
+A cancelled appointment stays editable because that visit never took place and its slot may still
+need fixing. A finished one is history: its doctor, patient, time and reason are frozen, so it can
+only be read or deleted. Delete removes the row for good, so a booked appointment has to leave the
+calendar by being cancelled or closed first.
 
 ## Validation
 
@@ -170,8 +186,9 @@ Every error returns the same JSON shape, so the client handles one format:
 ## Postman
 
 Import `postman/clinic-system.postman_collection.json`. The collection covers every endpoint
-and one request per error case (400, 404, 409). Each request carries a small test that checks the
-expected status, so *Run collection* shows a green run when everything behaves.
+and one request per error case (400, 404, 409), including editing a `DONE` appointment (rule 7) and
+deleting a `BOOKED` one (rule 8). Each request carries a small test that checks the expected status,
+so *Run collection* shows a green run when everything behaves.
 
 Run the folders in order: 1 -> 2 -> 3 -> 4. The later requests reuse ids created by the earlier
 ones through collection variables, and the last folder books eight appointments in one day to

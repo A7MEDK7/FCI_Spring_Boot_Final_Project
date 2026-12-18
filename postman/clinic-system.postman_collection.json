@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Clinic System API",
-    "description": "Every endpoint of the Clinic System API, with one request per error case (400, 404, 409).\n\nRun the folders in order (1 -> 2 -> 3 -> 4) with the Collection Runner: the requests reuse ids created by the earlier ones through collection variables.\n\nBefore running: start the application on http://localhost:8080 and make sure db/schema.sql was executed, because the collection expects the seeded doctors 1 and 2, patients 1 and 2, and appointments 1 and 2.",
+    "description": "Every endpoint of the Clinic System API, with one request per error case (400, 404, 409), including editing a DONE appointment (rule 7) and deleting a BOOKED one (rule 8).\n\nRun the folders in order (1 -> 2 -> 3 -> 4) with the Collection Runner: the requests reuse ids created by the earlier ones through collection variables.\n\nBefore running: start the application on http://localhost:8080 and make sure db/schema.sql was executed, because the collection expects the seeded doctors 1 and 2, patients 1 and 2, and appointments 1 and 2.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -1299,7 +1299,7 @@
     },
     {
       "name": "3. Appointments",
-      "description": "CRUD on /api/appointments, cancel, done, and rules 1, 2 and 4.",
+      "description": "CRUD on /api/appointments, cancel, done, and rules 1, 2, 4, 7 and 8.",
       "item": [
         {
           "name": "List appointments",
@@ -2120,6 +2120,56 @@
           }
         },
         {
+          "name": "Update a DONE appointment (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"The message says the appointment is DONE\", function () {",
+                  "    pm.expect(pm.response.json().message).to.include(\"DONE\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{doneId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{doneId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"doctorId\": 1, \"patientId\": 1, \"startsAt\": \"2027-07-02T11:00:00\", \"reason\": \"Trying to edit a finished appointment\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Cancel - id not found (404)",
           "event": [
             {
@@ -2153,7 +2203,76 @@
           }
         },
         {
-          "name": "Delete appointment (204)",
+          "name": "Delete a BOOKED appointment (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"The message says the appointment is BOOKED\", function () {",
+                  "    pm.expect(pm.response.json().message).to.include(\"BOOKED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "Rule 8: a booked appointment holds a slot, so it is cancelled or closed before it can be deleted."
+          }
+        },
+        {
+          "name": "Close the appointment before deleting it (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}/done",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}",
+                "done"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Delete a finished appointment (204)",
           "event": [
             {
               "listen": "test",
@@ -2211,6 +2330,38 @@
                 "api",
                 "appointments",
                 "{{appointmentId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Delete a cancelled appointment (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{cancelId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{cancelId}}"
               ]
             },
             "description": ""

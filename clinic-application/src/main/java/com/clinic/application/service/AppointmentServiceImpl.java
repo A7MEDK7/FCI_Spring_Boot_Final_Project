@@ -65,6 +65,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Transactional
     public AppointmentResponse update(Long id, AppointmentRequest request) {
         Appointment appointment = findAppointment(id);
+        requireEditable(appointment);
         Doctor doctor = findDoctor(request.getDoctorId());
         Patient patient = findPatient(request.getPatientId());
         checkSlot(doctor.getId(), patient.getId(), request.getStartsAt(), id);
@@ -79,7 +80,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public void delete(Long id) {
-        appointmentRepository.delete(findAppointment(id));
+        Appointment appointment = findAppointment(id);
+        requireNotBooked(appointment);
+        appointmentRepository.delete(appointment);
     }
 
     @Override
@@ -140,6 +143,29 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (bookedThatDay >= MAX_APPOINTMENTS_PER_DAY) {
             throw new ConflictException("Doctor " + doctorId + " already has " + MAX_APPOINTMENTS_PER_DAY
                     + " appointments on " + day + " and cannot take another one");
+        }
+    }
+
+    /**
+     * A finished appointment is a historical record: what happened already happened, so its doctor,
+     * patient, time and reason are frozen and the row can only be deleted. A cancelled appointment
+     * stays editable because that visit never took place and its slot may still need fixing.
+     */
+    private void requireEditable(Appointment appointment) {
+        if (appointment.getStatus() == AppointmentStatus.DONE) {
+            throw new ConflictException("Appointment " + appointment.getId()
+                    + " is DONE and cannot be edited; a finished appointment is a historical record");
+        }
+    }
+
+    /**
+     * A booked appointment still holds a slot a real visit is expected to fill, so it leaves the
+     * calendar by being cancelled or closed first. A cancelled or finished appointment can be deleted.
+     */
+    private void requireNotBooked(Appointment appointment) {
+        if (appointment.getStatus() == AppointmentStatus.BOOKED) {
+            throw new ConflictException("Appointment " + appointment.getId()
+                    + " is BOOKED and cannot be deleted; cancel it or mark it as done first");
         }
     }
 
